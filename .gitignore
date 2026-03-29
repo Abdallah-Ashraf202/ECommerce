@@ -30,6 +30,10 @@ x86/
 *.nupkg
 **/[Pp]ackages/build/
 
+## Secrets / App Settings
+**/appsettings.json
+**/appsettings.*.json
+
 ## OS files
 Thumbs.db
 .DS_Store
