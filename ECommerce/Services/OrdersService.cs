@@ -67,12 +67,14 @@ public class OrdersService
         return false;
     }
 
-    public async Task CreateOrder(int userId)
+    public async Task<Order> CreateOrder(int userId)
     {
         var cart = await _context.Carts
             .Include(c => c.CartItems)
             .ThenInclude(ci => ci.Product)
             .FirstOrDefaultAsync(c => c.UserId == userId);
+        
+        if (cart == null) throw new KeyNotFoundException($"Cart for user {userId} not found.");
 
         if (cart.CartItems.Count == 0)
             throw new Exception("Cart is empty");
@@ -91,11 +93,11 @@ public class OrdersService
         {
             var product = item.Product;
 
-            // 🔴 CRITICAL: Validate stock AGAIN
+            // Validate stock AGAIN
             if (product.Stock < item.Quantity)
                 throw new Exception($"Product {product.Name} out of stock");
 
-            // 🔴 Capture price snapshot
+            // Capture price snapshot
             var orderItem = new OrderItem
             {
                 ProductId = product.Id,
@@ -105,7 +107,7 @@ public class OrdersService
 
             total += product.Price * item.Quantity;
 
-            // 🔴 Reduce stock HERE (not in cart!)
+            // Reduce stock HERE (not in cart!)
             product.Stock -= item.Quantity;
 
             order.OrderItems.Add(orderItem);
@@ -115,10 +117,11 @@ public class OrdersService
 
         _context.Orders.Add(order);
 
-        // 🔴 Clear cart after checkout
+        // Clear cart after checkout
         _context.CartItems.RemoveRange(cart.CartItems);
 
         await _context.SaveChangesAsync();
+        return order;
     }
 
 

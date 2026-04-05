@@ -1,7 +1,10 @@
-namespace ECommerce.Services;
+﻿namespace ECommerce.Services;
 using ECommerce.Models;
 using Microsoft.EntityFrameworkCore;
-
+using System.Net.NetworkInformation;
+using System.Text;
+using System.Text.Json;
+using static System.Net.WebRequestMethods;
 
 public class PaymentsService
 {
@@ -70,8 +73,9 @@ public class PaymentsService
         return false;
     }
 
-    public async Task ProcessPayment(int orderId)
+    public async Task<bool> ProcessPayment(HttpClient _http, int orderId)
     {
+        //var localTransactionId = Guid.NewGuid().ToString();
         var order = await _context.Orders.FindAsync(orderId);
 
         if (order == null)
@@ -80,32 +84,67 @@ public class PaymentsService
         if (order.Status != OrderStatus.Pending)
             throw new Exception("Invalid order state(Not Pending)");
 
-        // simulate external API call
-        var paymentSuccess = true;
-
         var payment = new Payment
         {
             OrderId = orderId,
             Amount = order.TotalAmount,
             PaymentDate = DateTime.UtcNow,
-            Status = paymentSuccess ? PaymentStatus.Completed : PaymentStatus.Failed,
+            Status = PaymentStatus.Pending,
             TransactionId = Guid.NewGuid().ToString()
         };
 
-        if (paymentSuccess)
-        {
-            order.Status = OrderStatus.Completed;
-        }
-        else
-        {
-            order.Status = OrderStatus.Failed;
+        var request = new HttpRequestMessage(HttpMethod.Post, _config["Payment:WebhookUrl"]);
 
-            // 🔴 optional: restore stock
+        request.Content = new StringContent(JsonSerializer.Serialize(new
+        {
+            Amount = order.TotalAmount,
+            currency = "USD",
+            TransactionId = payment.TransactionId // Tell the provider your local ID
+        }), Encoding.UTF8, "application/json");
+
+        var response = await _http.SendAsync(request);
+        // 3. Actually check if the provider accepted the request!
+        if (!response.IsSuccessStatusCode)
+        {
+            payment.Status = PaymentStatus.Failed;
+            // restore stock
+            var orderItems = await _context.OrderItems.Where(oi => oi.OrderId == orderId).ToListAsync();
+            foreach (var item in orderItems)
+            {
+                var product = await _context.Products.FindAsync(item.ProductId);
+                if (product != null)
+                {
+                    product.Stock += item.Quantity;
+                }
+            }
+            await _context.SaveChangesAsync();
+            return false;
         }
+        // order.Status = OrderStatus.Completed;
+        payment.Status = PaymentStatus.Completed;
 
         _context.Payments.Add(payment);
 
         await _context.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task<Payment> HandleWebhook(PaymentWebhook data)
+    {
+        var payment = await _context.Payments
+            .FirstOrDefaultAsync(p => p.TransactionId == data.TransactionId);
+
+        if (payment != null)
+        {
+            payment.Status = data.Status;
+            await _context.SaveChangesAsync();
+            return payment;
+        }
+        else
+        {
+            // It's good practice to log if a webhook comes in for an unknown payment
+            return payment;
+        }
     }
 
 }

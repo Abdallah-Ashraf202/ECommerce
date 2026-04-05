@@ -3,6 +3,7 @@ using ECommerce.Models;
 using ECommerce.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 
 // For more information on enabling Web API for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
@@ -13,10 +14,12 @@ public class PaymentsController : ControllerBase
 {
 
     private readonly PaymentsService _paymentService;
+    private readonly HttpClient _http;
 
-    public PaymentsController(PaymentsService paymentService)
+    public PaymentsController(PaymentsService paymentService, HttpClient http)
     {
         _paymentService = paymentService;
+        _http = http;
     }
     // GET: api/< CartsController>
     [HttpGet]
@@ -65,9 +68,39 @@ public class PaymentsController : ControllerBase
         return NotFound();
     }
 
-    
+    [HttpPost("process")]
+    public async Task<IActionResult> ProcessPayment([FromBody] int orderId)
+    {
+        var boolResult = await _paymentService.ProcessPayment(_http, orderId);
+        if (boolResult)
+        {
+            return Ok("Payment processed successfully");
+        }
+        return BadRequest("Payment processing failed");
+    }
 
-    
+
+    [HttpPost("webhook")]
+    public async Task<IActionResult> HandleWebhook([FromBody] PaymentWebhook data)
+    {
+        // 🚨 WARNING: IN A REAL APP, YOU MUST VERIFY THE REQUEST SIGNATURE HERE!
+
+        var payment = await _paymentService.HandleWebhook(data);
+
+        if (payment != null)
+        {
+            return Ok($"payment updated with the status of : {payment.Status}");
+        }
+        else
+        {
+            // It's good practice to log if a webhook comes in for an unknown payment
+            return NotFound("Payment not found.");
+        }
+
+        // return Ok(); // Always return 200 OK so the provider knows you got the message
+    }
+
+
 
 }
 

@@ -1,4 +1,4 @@
-﻿namespace ECommerce.Controllers;
+namespace ECommerce.Controllers;
 using ECommerce.Models;
 using ECommerce.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -38,10 +38,27 @@ public class OrdersController : ControllerBase
 
     // POST api/<OrdersController>
     [HttpPost]
-    public async Task<ActionResult> CreateOrder([FromBody] Order order)
+    [Authorize]
+    public async Task<ActionResult> CreateOrder()
     {
-        var createdOrder = await _orderService.CreateOrderAsync(order);
-        return Ok(createdOrder);
+        var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier);
+        if (userIdClaim == null) return Unauthorized("User ID not found in token.");
+
+        int userId = int.Parse(userIdClaim.Value);
+        
+        try
+        {
+            var createdOrder = await _orderService.CreateOrder(userId);
+            return Ok(createdOrder);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(ex.Message);
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ex.Message);
+        }
     }
 
     // PUT api/<OrdersController>/5
@@ -50,7 +67,7 @@ public class OrdersController : ControllerBase
     {
         var UpdatedOrder = await _orderService.UpdateOrderAsync(order);
         return Ok(UpdatedOrder);
-    } 
+    }
 
     // DELETE api/<OrdersController>/5
     [HttpDelete("{id}")]
@@ -64,8 +81,4 @@ public class OrdersController : ControllerBase
 
         return NotFound();
     }
-
-
-
-
 }

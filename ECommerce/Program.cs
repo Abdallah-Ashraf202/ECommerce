@@ -37,6 +37,13 @@ builder.Services.AddAuthentication(options =>
 });
 
 builder.Services.AddScoped<UsersService>();
+builder.Services.AddScoped<OrdersService>();
+builder.Services.AddScoped<PaymentsService>();
+builder.Services.AddScoped<ProductsService>();
+builder.Services.AddScoped<CategoryService>();
+builder.Services.AddScoped<CartsService>();
+
+builder.Services.AddHttpClient();
 
 var app = builder.Build();
 
