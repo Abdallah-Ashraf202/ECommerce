@@ -69,12 +69,16 @@ public class PaymentsController : ControllerBase
     }
 
     [HttpPost("process")]
-    public async Task<IActionResult> ProcessPayment([FromBody] int orderId)
+    public async Task<IActionResult> ProcessPayment([FromBody] ECommerce.DTOs.ProcessPaymentRequest request)
     {
-        var boolResult = await _paymentService.ProcessPayment(_http, orderId);
-        if (boolResult)
+        var result = await _paymentService.ProcessPayment(_http, request.OrderId);
+        if (result != null)
         {
-            return Ok("Payment processed successfully");
+            return Ok(new 
+            { 
+                message = "Payment request initiated successfully", 
+                transactionId = result.TransactionId 
+            });
         }
         return BadRequest("Payment processing failed");
     }

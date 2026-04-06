@@ -1,4 +1,4 @@
-﻿namespace ECommerce.Services;
+namespace ECommerce.Services;
 using ECommerce.Models;
 using Microsoft.EntityFrameworkCore;
 using System.Net.NetworkInformation;
@@ -73,7 +73,7 @@ public class PaymentsService
         return false;
     }
 
-    public async Task<bool> ProcessPayment(HttpClient _http, int orderId)
+    public async Task<Payment?> ProcessPayment(HttpClient _http, int orderId)
     {
         //var localTransactionId = Guid.NewGuid().ToString();
         var order = await _context.Orders.FindAsync(orderId);
@@ -89,6 +89,7 @@ public class PaymentsService
             OrderId = orderId,
             Amount = order.TotalAmount,
             PaymentDate = DateTime.UtcNow,
+            PaymentMethod = "Generic",
             Status = PaymentStatus.Pending,
             TransactionId = Guid.NewGuid().ToString()
         };
@@ -118,7 +119,7 @@ public class PaymentsService
                 }
             }
             await _context.SaveChangesAsync();
-            return false;
+            return null;
         }
         // order.Status = OrderStatus.Completed;
         payment.Status = PaymentStatus.Completed;
@@ -126,7 +127,7 @@ public class PaymentsService
         _context.Payments.Add(payment);
 
         await _context.SaveChangesAsync();
-        return true;
+        return payment;
     }
 
     public async Task<Payment> HandleWebhook(PaymentWebhook data)

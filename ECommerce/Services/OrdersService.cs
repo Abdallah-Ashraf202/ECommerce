@@ -74,10 +74,8 @@ public class OrdersService
             .ThenInclude(ci => ci.Product)
             .FirstOrDefaultAsync(c => c.UserId == userId);
         
-        if (cart == null) throw new KeyNotFoundException($"Cart for user {userId} not found.");
-
-        if (cart.CartItems.Count == 0)
-            throw new Exception("Cart is empty");
+        if (cart == null || cart.CartItems.Count == 0)
+            throw new Exception("Your cart is empty. Please add items to your cart before checking out.");
 
         decimal total = 0;
 

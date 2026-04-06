@@ -1,4 +1,4 @@
-﻿namespace ECommerce.Services;
+namespace ECommerce.Services;
 using ECommerce.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -71,19 +71,27 @@ public class CartsService
     }
 
 
-    public async Task<Cart> AddToCart(CartItem cartItem)
+    public async Task<Cart> GetOrCreateCartByUserId(int userId)
     {
-        if (cartItem == null) throw new ArgumentNullException(nameof(cartItem));
-        // Ensure the cart id is provided on the incoming item
-        if (cartItem.CartId <= 0) throw new ArgumentException("CartId must be set on the CartItem.", nameof(cartItem));
-
         var cart = await _context.Carts
             .Include(c => c.CartItems)
-            .FirstOrDefaultAsync(c => c.Id == cartItem.CartId);
+            .FirstOrDefaultAsync(c => c.UserId == userId);
 
-        if (cart == null) throw new KeyNotFoundException($"Cart with id {cartItem.CartId} not found.");
+        if (cart == null)
+        {
+            cart = new Cart { UserId = userId, CartItems = new List<CartItem>() };
+            _context.Carts.Add(cart);
+            await _context.SaveChangesAsync();
+        }
 
-        cart.CartItems ??= new List<CartItem>();
+        return cart;
+    }
+
+    public async Task<Cart> AddToCart(int userId, CartItem cartItem)
+    {
+        if (cartItem == null) throw new ArgumentNullException(nameof(cartItem));
+
+        var cart = await GetOrCreateCartByUserId(userId);
 
         if (cart.CartItems.Any(ci => ci.ProductId == cartItem.ProductId))
         {
@@ -94,7 +102,8 @@ public class CartsService
         else
         {
             // Otherwise, add the new item to the cart
-            cart.CartItems.Add(cartItem);
+            cartItem.CartId = cart.Id; // Ensure the CartId is correctly linked
+            _context.CartItems.Add(cartItem);
         }
 
         await _context.SaveChangesAsync();

@@ -1,4 +1,4 @@
-﻿namespace ECommerce.Controllers;
+namespace ECommerce.Controllers;
 using ECommerce.Models;
 using ECommerce.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -66,14 +66,20 @@ public class CartsController : ControllerBase
     }
 
     [HttpPost("AddToCart")]
+    [Authorize]
     public async Task<ActionResult> AddToCart([FromBody] CartItem cartItem)
     {
+        var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier);
+        if (userIdClaim == null) return Unauthorized("User ID not found in token.");
+
+        int userId = int.Parse(userIdClaim.Value);
+
         var stock = await _cartService.CheckStockBool(cartItem.ProductId, cartItem.Quantity);
         if (!stock)
         {
             return BadRequest("Stock is not available");
         }
-        var createdCart = await _cartService.AddToCart(cartItem);
+        var createdCart = await _cartService.AddToCart(userId, cartItem);
         return Ok(createdCart);
     }   
 
